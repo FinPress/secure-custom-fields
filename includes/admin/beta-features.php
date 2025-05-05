@@ -35,8 +35,8 @@ if ( ! class_exists( 'SCF_Admin_Beta_Features' ) ) :
 		 * @return  void
 		 */
 		public function __construct() {
-			// Temporarily disabled - will be enabled when beta feature is ready
-			// add_action( 'admin_menu', array( $this, 'admin_menu' ), 20 );
+			add_action( 'admin_menu', array( $this, 'admin_menu' ), 20 );
+			add_action( 'admin_init', array( $this, 'localize_beta_features' ) );
 		}
 
 		/**
@@ -87,15 +87,31 @@ if ( ! class_exists( 'SCF_Admin_Beta_Features' ) ) :
 		 */
 		public function localize_beta_features() {
 			$beta_features = array();
-			foreach ( $this->get_beta_features() as $name => $beta_feature ) {
-				$beta_features[ $name ] = $beta_feature->is_enabled();
-			}
 
-			acf_localize_data(
-				array(
-					'betaFeatures' => $beta_features,
-				)
-			);
+			foreach ( $this->get_beta_features() as $name => $beta_feature ) {
+				$is_enabled             = $beta_feature->is_enabled();
+				$beta_features[ $name ] = $is_enabled;
+
+				if ( $is_enabled && 'editor_sidebar' === $name ) {
+					$this->add_editor_sidebar_script();
+				}
+			}
+		}
+
+		/**
+		 * Adds the editor sidebar script to the page.
+		 *
+		 * @since   SCF 6.5.0
+		 *
+		 * @return  void
+		 */
+		private function add_editor_sidebar_script() {
+			$script = 'window.acf = window.acf || {};
+window.acf.data = window.acf.data || {};
+window.acf.data.betaFeatures = window.acf.data.betaFeatures || {};
+window.acf.data.betaFeatures["editor_sidebar"] = true;';
+
+			wp_add_inline_script( 'wp-block-editor', $script, 'before' );
 		}
 
 		/**
@@ -115,7 +131,6 @@ if ( ! class_exists( 'SCF_Admin_Beta_Features' ) ) :
 			$page = add_submenu_page( 'edit.php?post_type=acf-field-group', __( 'Beta Features', 'secure-custom-fields' ), __( 'Beta Features', 'secure-custom-fields' ), acf_get_setting( 'capability' ), 'scf-beta-features', array( $this, 'html' ) );
 
 			add_action( 'load-' . $page, array( $this, 'load' ) );
-			add_action( 'admin_enqueue_scripts', array( $this, 'localize_beta_features' ), 20 );
 		}
 
 		/**

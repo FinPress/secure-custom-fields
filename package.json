@@ -11,6 +11,7 @@
     "test:e2e:debug": "wp-scripts test-playwright --debug"
   },
   "dependencies": {
+    "@wordpress/icons": "^10.22.0",
     "md5": "^2.3.0"
   },
   "devDependencies": {

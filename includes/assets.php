@@ -189,6 +189,14 @@ if ( ! class_exists( 'ACF_Assets' ) ) :
 					'version'    => $version,
 					'in_footer'  => true,
 				),
+				'scf-editor-sidebar'      => array(
+					'handle'     => 'scf-editor-sidebar',
+					'src'        => acf_get_url( sprintf( $js_path_patterns['base'], 'scf-editor-sidebar' ) ),
+					'asset_file' => acf_get_path( sprintf( $asset_path_patterns['base'], 'scf-editor-sidebar' ) ),
+					'deps'       => array( 'acf', 'acf-input', 'wp-blocks', 'wp-components', 'wp-data', 'wp-editor', 'wp-element', 'wp-i18n' ),
+					'version'    => $version,
+					'in_footer'  => true,
+				),
 			);
 
 			// Define style registrations.
@@ -535,6 +543,9 @@ if ( ! class_exists( 'ACF_Assets' ) ) :
 			if ( $text ) {
 				wp_localize_script( 'acf', 'acfL10n', $text );
 			}
+
+			// Enqueue editor sidebar script after all data is localized
+			wp_enqueue_script( 'scf-editor-sidebar' );
 		}
 
 		/**
