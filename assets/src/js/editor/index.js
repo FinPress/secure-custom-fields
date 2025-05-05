@@ -9,45 +9,91 @@ import {
 	PluginSidebar,
 	PluginSidebarMoreMenuItem,
 } from '@wordpress/editor';
-import { PanelBody } from '@wordpress/components';
-import { tool } from '@wordpress/icons';
-import { store as coreStore } from '@wordpress/core-data';
+import {
+	__experimentalNumberControl as NumberControl,
+	PanelBody,
+	RangeControl,
+	TextareaControl,
+	TextControl,
+} from '@wordpress/components';
+import { key, tool } from '@wordpress/icons';
+import { store as coreStore, useEntityProp } from '@wordpress/core-data';
 import { useMemo, useRef, useEffect } from '@wordpress/element';
 
 const EditorSettingsPanel = () => {
-	// Get the current post type data - select only what we need
 	const { postTypeData, isLoadingPostType } = useSelect( ( select ) => {
-		const { getEntityRecords, isResolving } = select( coreStore );
+		const { getPostType, isResolving } = select( coreStore );
 		const { getCurrentPostType } = select( editorStore );
 
 		const currentPostType = getCurrentPostType();
-		const query = { slug: currentPostType };
 
 		return {
-			postTypeData:
-				getEntityRecords( 'root', 'postType', query )?.[ 0 ] || null,
-			isLoadingPostType: isResolving( 'getEntityRecords', [
-				'root',
-				'postType',
-				query,
+			postTypeData: getPostType( currentPostType ),
+			isLoadingPostType: isResolving( 'getPostType', [
+				currentPostType,
 			] ),
 		};
 	}, [] );
 
-	// Extract field groups with useMemo to avoid recomputing on every render
 	const scf_field_groups = useMemo( () => {
 		return postTypeData?.scf_field_groups || [];
 	}, [ postTypeData ] );
 
-	// Only log once when data is fully loaded
 	const hasLoggedRef = useRef( false );
 	useEffect( () => {
-		// Only log once when data is available and loading is complete
 		if ( postTypeData && ! isLoadingPostType && ! hasLoggedRef.current ) {
-			console.log( 'Current Post Type Data:', scf_field_groups );
 			hasLoggedRef.current = true;
 		}
 	}, [ postTypeData, isLoadingPostType, scf_field_groups ] );
+	/**
+	 * Render individual field based on field type
+	 */
+	const renderField = ( field, index ) => {
+		const { type, name, label, description = [] } = field;
+
+		const fieldProps = {
+			label,
+			help: description,
+			className: `scf-field scf-field-${ type }`,
+			onChange: ( value ) => {
+				console.log( value );
+			},
+			__nextHasNoMarginBottom: true,
+			__next40pxDefaultSize: true,
+			key: `${ name }-${ index }`,
+		};
+
+		switch ( type ) {
+			case 'text':
+				return <TextControl { ...fieldProps } />;
+			case 'textarea':
+				return <TextareaControl rows={ 4 } { ...fieldProps } />;
+			case 'number':
+				return <NumberControl { ...fieldProps } />;
+			case 'range':
+				return (
+					<RangeControl
+						initialPosition={ 50 }
+						max={ 100 }
+						min={ 0 }
+						onBlur={ () => {} }
+						onChange={ () => {} }
+						onFocus={ () => {} }
+						onMouseLeave={ () => {} }
+						onMouseMove={ () => {} }
+						{ ...fieldProps }
+					/>
+				);
+			case 'email':
+				return <TextControl type="email" { ...fieldProps } />;
+			case 'url':
+				return <TextControl type="url" { ...fieldProps } />;
+			case 'password':
+				return <TextControl type="password" { ...fieldProps } />;
+			default:
+				return <TextControl { ...fieldProps } />;
+		}
+	};
 
 	return (
 		<>
@@ -58,7 +104,31 @@ const EditorSettingsPanel = () => {
 			<PluginSidebar
 				name="editor-settings-sidebar"
 				title={ __( 'Custom Fields & Template', 'scf-expanded' ) }
-			></PluginSidebar>
+			>
+				{ isLoadingPostType ? (
+					<p>{ __( 'Loading field groups...', 'scf-expanded' ) }</p>
+				) : scf_field_groups.length > 0 ? (
+					scf_field_groups.map( ( group, groupIndex ) => (
+						<PanelBody
+							key={ `group-${ group.id || groupIndex }` }
+							title={ group.title }
+							initialOpen={ false }
+						>
+							{ group.fields &&
+								group.fields.map( ( field, fieldIndex ) =>
+									renderField( field, fieldIndex )
+								) }
+						</PanelBody>
+					) )
+				) : (
+					<p>
+						{ __(
+							'No custom fields available for this post type.',
+							'scf-expanded'
+						) }
+					</p>
+				) }
+			</PluginSidebar>
 		</>
 	);
 };

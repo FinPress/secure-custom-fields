@@ -71,6 +71,8 @@ class SCF_Rest_Types_Endpoint {
 				$group_fields[] = array(
 					'label' => $field['label'],
 					'type'  => $field['type'],
+					'name'  => $field['name'],
+					'id'    => $field['ID'],
 				);
 			}
 
