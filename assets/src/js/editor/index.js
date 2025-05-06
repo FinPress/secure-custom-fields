@@ -16,24 +16,37 @@ import {
 	TextareaControl,
 	TextControl,
 } from '@wordpress/components';
-import { key, tool } from '@wordpress/icons';
 import { store as coreStore, useEntityProp } from '@wordpress/core-data';
 import { useMemo, useRef, useEffect } from '@wordpress/element';
+import { Dashicon } from '@wordpress/components';
 
 const EditorSettingsPanel = () => {
-	const { postTypeData, isLoadingPostType } = useSelect( ( select ) => {
-		const { getPostType, isResolving } = select( coreStore );
-		const { getCurrentPostType } = select( editorStore );
+	// Get post type data
+	const { postTypeData, isLoadingPostType, currentPostType, currentPostId } =
+		useSelect( ( select ) => {
+			const { getPostType, isResolving } = select( coreStore );
+			const { getCurrentPostType, getCurrentPostId } =
+				select( editorStore );
 
-		const currentPostType = getCurrentPostType();
+			const currentPostType = getCurrentPostType();
 
-		return {
-			postTypeData: getPostType( currentPostType ),
-			isLoadingPostType: isResolving( 'getPostType', [
+			return {
 				currentPostType,
-			] ),
-		};
-	}, [] );
+				currentPostId: getCurrentPostId(),
+				postTypeData: getPostType( currentPostType ),
+				isLoadingPostType: isResolving( 'getPostType', [
+					currentPostType,
+				] ),
+			};
+		}, [] );
+
+	// Get and set meta values for the current post
+	const [ meta, setMeta ] = useEntityProp(
+		'postType',
+		currentPostType,
+		'meta',
+		currentPostId
+	);
 
 	const scf_field_groups = useMemo( () => {
 		return postTypeData?.scf_field_groups || [];
@@ -44,54 +57,138 @@ const EditorSettingsPanel = () => {
 		if ( postTypeData && ! isLoadingPostType && ! hasLoggedRef.current ) {
 			hasLoggedRef.current = true;
 		}
-	}, [ postTypeData, isLoadingPostType, scf_field_groups ] );
+	}, [
+		postTypeData,
+		isLoadingPostType,
+		scf_field_groups,
+		currentPostType,
+		meta,
+	] );
+
+	/**
+	 * Handle field value changes
+	 *
+	 * @param {string} name The meta key to update
+	 * @param {*} value The new value
+	 */
+	const handleFieldChange = ( name, value ) => {
+		setMeta( {
+			...meta,
+			[ name ]: value,
+		} );
+	};
+
+	/**
+	 * Get meta value for a field with appropriate type conversion
+	 *
+	 * @param {string} name The meta key
+	 * @param {string} type The field type
+	 * @param {*} defaultValue Default value if meta is not set
+	 * @returns {*} The meta value
+	 */
+	const getMetaValue = ( name, type, defaultValue = '' ) => {
+		if ( ! meta || meta[ name ] === undefined ) {
+			return defaultValue;
+		}
+
+		// Convert meta value based on field type
+		switch ( type ) {
+			case 'number':
+				return Number( meta[ name ] );
+			case 'checkbox':
+				return Boolean( meta[ name ] );
+			default:
+				return meta[ name ];
+		}
+	};
+
 	/**
 	 * Render individual field based on field type
 	 */
 	const renderField = ( field, index ) => {
 		const { type, name, label, description = [] } = field;
+		const metaValue = getMetaValue( name, type );
 
 		const fieldProps = {
 			label,
 			help: description,
 			className: `scf-field scf-field-${ type }`,
 			onChange: ( value ) => {
-				console.log( value );
+				handleFieldChange( name, value );
 			},
+			value: metaValue,
 			__nextHasNoMarginBottom: true,
 			__next40pxDefaultSize: true,
-			key: `${ name }-${ index }`,
 		};
 
 		switch ( type ) {
 			case 'text':
-				return <TextControl { ...fieldProps } />;
+				return (
+					<TextControl
+						key={ `${ name }-${ index }` }
+						{ ...fieldProps }
+					/>
+				);
 			case 'textarea':
-				return <TextareaControl rows={ 4 } { ...fieldProps } />;
+				return (
+					<TextareaControl
+						key={ `${ name }-${ index }` }
+						{ ...fieldProps }
+						rows={ 4 }
+					/>
+				);
 			case 'number':
-				return <NumberControl { ...fieldProps } />;
+				return (
+					<NumberControl
+						key={ `${ name }-${ index }` }
+						{ ...fieldProps }
+					/>
+				);
 			case 'range':
 				return (
 					<RangeControl
-						initialPosition={ 50 }
+						key={ `${ name }-${ index }` }
+						initialPosition={ Number( metaValue ) || 50 }
 						max={ 100 }
 						min={ 0 }
-						onBlur={ () => {} }
-						onChange={ () => {} }
-						onFocus={ () => {} }
-						onMouseLeave={ () => {} }
-						onMouseMove={ () => {} }
+						value={ Number( metaValue ) }
+						onChange={ ( value ) =>
+							handleFieldChange( name, value )
+						}
 						{ ...fieldProps }
 					/>
 				);
 			case 'email':
-				return <TextControl type="email" { ...fieldProps } />;
+				return (
+					<TextControl
+						key={ `${ name }-${ index }` }
+						type="email"
+						{ ...fieldProps }
+					/>
+				);
 			case 'url':
-				return <TextControl type="url" { ...fieldProps } />;
+				return (
+					<TextControl
+						key={ `${ name }-${ index }` }
+						type="url"
+						{ ...fieldProps }
+					/>
+				);
 			case 'password':
-				return <TextControl type="password" { ...fieldProps } />;
+				return (
+					<TextControl
+						key={ `${ name }-${ index }` }
+						type="password"
+						{ ...fieldProps }
+					/>
+				);
 			default:
-				return <TextControl { ...fieldProps } />;
+				return (
+					<TextControl
+						key={ `${ name }-${ index }` }
+						{ ...fieldProps }
+					/>
+				);
 		}
 	};
 
@@ -136,6 +233,6 @@ const EditorSettingsPanel = () => {
 if ( Boolean( window.acf.data.betaFeatures.editor_sidebar ) ) {
 	registerPlugin( 'scf-editor-settings', {
 		render: EditorSettingsPanel,
-		icon: tool,
+		icon: <Dashicon icon="welcome-widgets-menus" />,
 	} );
 }
