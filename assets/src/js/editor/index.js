@@ -21,24 +21,34 @@ import { useMemo, useRef, useEffect } from '@wordpress/element';
 import { Dashicon } from '@wordpress/components';
 
 const EditorSettingsPanel = () => {
-	// Get post type data
-	const { postTypeData, isLoadingPostType, currentPostType, currentPostId } =
+	// Get post data directly including field groups
+	const { postData, isLoadingPost, currentPostType, currentPostId } =
 		useSelect( ( select ) => {
-			const { getPostType, isResolving } = select( coreStore );
-			const { getCurrentPostType, getCurrentPostId } =
-				select( editorStore );
-
-			const currentPostType = getCurrentPostType();
+			const {
+				getCurrentPost,
+				getCurrentPostType,
+				getCurrentPostId,
+				isResolving,
+			} = select( editorStore );
 
 			return {
-				currentPostType,
+				currentPostType: getCurrentPostType(),
 				currentPostId: getCurrentPostId(),
-				postTypeData: getPostType( currentPostType ),
-				isLoadingPostType: isResolving( 'getPostType', [
-					currentPostType,
-				] ),
+				postData: getCurrentPost(),
+				isLoadingPost:
+					! getCurrentPost()?.id ||
+					isResolving( 'getCurrentPost', [] ),
 			};
 		}, [] );
+
+	// Only log once when data is loaded
+	const hasLoggedRef = useRef( false );
+	useEffect( () => {
+		if ( postData && ! isLoadingPost && ! hasLoggedRef.current ) {
+			console.log( 'postData', postData );
+			hasLoggedRef.current = true;
+		}
+	}, [ postData, isLoadingPost ] );
 
 	// Get and set meta values for the current post
 	const [ meta, setMeta ] = useEntityProp(
@@ -49,21 +59,8 @@ const EditorSettingsPanel = () => {
 	);
 
 	const scf_field_groups = useMemo( () => {
-		return postTypeData?.scf_field_groups || [];
-	}, [ postTypeData ] );
-
-	const hasLoggedRef = useRef( false );
-	useEffect( () => {
-		if ( postTypeData && ! isLoadingPostType && ! hasLoggedRef.current ) {
-			hasLoggedRef.current = true;
-		}
-	}, [
-		postTypeData,
-		isLoadingPostType,
-		scf_field_groups,
-		currentPostType,
-		meta,
-	] );
+		return postData?.scf_field_groups || [];
+	}, [ postData ] );
 
 	/**
 	 * Handle field value changes
@@ -106,8 +103,23 @@ const EditorSettingsPanel = () => {
 	 * Render individual field based on field type
 	 */
 	const renderField = ( field, index ) => {
-		const { type, name, label, description = [] } = field;
-		const metaValue = getMetaValue( name, type );
+		const {
+			type,
+			name,
+			label,
+			description = [],
+			key,
+			value,
+			prefix,
+		} = field;
+
+		// Use the field's value if available, otherwise fallback to meta
+		const fieldValue =
+			value !== undefined ? value : getMetaValue( name, type );
+
+		// Format ACF-specific ID and name attributes
+		const fieldId = `${ prefix }-${ key }`;
+		const fieldName = `${ prefix }[${ key }]`;
 
 		const fieldProps = {
 			label,
@@ -116,9 +128,13 @@ const EditorSettingsPanel = () => {
 			onChange: ( value ) => {
 				handleFieldChange( name, value );
 			},
-			value: metaValue,
+			value: fieldValue,
 			__nextHasNoMarginBottom: true,
 			__next40pxDefaultSize: true,
+			'data-key': key || '',
+			'data-name': name || '',
+			id: fieldId,
+			name: fieldName,
 		};
 
 		switch ( type ) {
@@ -148,10 +164,10 @@ const EditorSettingsPanel = () => {
 				return (
 					<RangeControl
 						key={ `${ name }-${ index }` }
-						initialPosition={ Number( metaValue ) || 50 }
+						initialPosition={ Number( fieldValue ) || 50 }
 						max={ 100 }
 						min={ 0 }
-						value={ Number( metaValue ) }
+						value={ Number( fieldValue ) }
 						onChange={ ( value ) =>
 							handleFieldChange( name, value )
 						}
@@ -179,7 +195,30 @@ const EditorSettingsPanel = () => {
 					<TextControl
 						key={ `${ name }-${ index }` }
 						type="password"
-						{ ...fieldProps }
+						// For password fields, don't use the masked value from API
+						value={ value === '********' ? '' : fieldValue }
+						// Override onChange to prevent storing masked placeholder
+						onChange={ ( newValue ) => {
+							// Only update if user has entered something
+							if ( newValue ) {
+								handleFieldChange( name, newValue );
+							}
+						} }
+						// Other props remain the same
+						label={ fieldProps.label }
+						help={ fieldProps.help }
+						className={ fieldProps.className }
+						__nextHasNoMarginBottom={
+							fieldProps.__nextHasNoMarginBottom
+						}
+						__next40pxDefaultSize={
+							fieldProps.__next40pxDefaultSize
+						}
+						data-key={ fieldProps[ 'data-key' ] }
+						data-name={ fieldProps[ 'data-name' ] }
+						id={ fieldProps.id }
+						name={ fieldProps.name }
+						placeholder="••••••••" // Use placeholder instead of value for masking
 					/>
 				);
 			default:
@@ -202,7 +241,7 @@ const EditorSettingsPanel = () => {
 				name="editor-settings-sidebar"
 				title={ __( 'Custom Fields & Template', 'scf-expanded' ) }
 			>
-				{ isLoadingPostType ? (
+				{ isLoadingPost ? (
 					<p>{ __( 'Loading field groups...', 'scf-expanded' ) }</p>
 				) : scf_field_groups.length > 0 ? (
 					scf_field_groups.map( ( group, groupIndex ) => (

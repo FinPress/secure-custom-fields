@@ -40,26 +40,31 @@ class SCF_Rest_Types_Endpoint {
 		if ( ! (bool) get_option( 'scf_beta_feature_editor_sidebar_enabled', false ) ) {
 			return;
 		}
+		$post_types = get_post_types( array( 'show_in_rest' => true ) );
+
 		register_rest_field(
-			'type',
+			$post_types,
 			'scf_field_groups',
 			array(
-				'get_callback' => array( $this, 'get_scf_fields' ),
+				'get_callback' => array( $this, 'get_post_scf_fields' ),
 				'schema'       => $this->get_field_schema(),
 			)
 		);
 	}
 
-	/**
-	 * Get SCF fields for a post type.
-	 *
-	 * @since 6.5.0
-	 *
-	 * @param array $post_type_object The post type object.
-	 * @return array Array of field data.
-	 */
-	public function get_scf_fields( $post_type_object ) {
-		$post_type         = $post_type_object['slug'];
+		/**
+		 * Get SCF fields for a post type.
+		 *
+		 * @since 6.5.0
+		 *
+		 * @param array $post_type_object The post type object.
+		 * @return array Array of field data.
+		 */
+	public function get_post_scf_fields( $post_type_object ) {
+		if ( ! isset( $post_type_object['id'] ) || ! isset( $post_type_object['type'] ) ) {
+			return array();
+		}
+		$post_type         = $post_type_object['type'];
 		$field_groups      = acf_get_field_groups( array( 'post_type' => $post_type ) );
 		$field_groups_data = array();
 
@@ -68,11 +73,18 @@ class SCF_Rest_Types_Endpoint {
 			$group_fields = array();
 
 			foreach ( $fields as $field ) {
+				// Don't include actual password values for password fields
+				$field_value = ( 'password' === $field['type'] )
+					? '********' // Masked value
+					: get_field( $field['key'], $post_type_object['id'] );
+
 				$group_fields[] = array(
-					'label' => $field['label'],
-					'type'  => $field['type'],
-					'name'  => $field['name'],
-					'id'    => $field['ID'],
+					'label'  => $field['label'],
+					'type'   => $field['type'],
+					'name'   => $field['name'],
+					'key'    => $field['key'],
+					'prefix' => $field['prefix'],
+					'value'  => $field_value,
 				);
 			}
 
