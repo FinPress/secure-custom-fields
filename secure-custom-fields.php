@@ -82,7 +82,16 @@ if ( ! class_exists( 'ACF' ) ) {
 			defined( 'ACF_MAJOR_VERSION' ) || define( 'ACF_MAJOR_VERSION', 6 );
 			defined( 'ACF_FIELD_API_VERSION' ) || define( 'ACF_FIELD_API_VERSION', 5 );
 			defined( 'ACF_UPGRADE_VERSION' ) || define( 'ACF_UPGRADE_VERSION', '5.5.0' ); // Highest version with an upgrade routine. See upgrades.php.
-			defined( 'ACF_PRO' ) || define( 'ACF_PRO', true );
+			defined( 'ACF_PRO' ) || define( 'ACF_PRO', true ); // Legacy. Always true in SCF.
+
+			// Temporary: define SCF constants based on ACF values. @todo Add ACF constants to the legacy class.
+			defined( 'SCF' ) || define( 'SCF', true );
+			defined( 'SCF_PATH' ) || define( 'SCF_PATH', ACF_PATH );
+			defined( 'SCF_BASENAME' ) || define( 'SCF_BASENAME', ACF_BASENAME );
+			defined( 'SCF_VERSION' ) || define( 'SCF_VERSION', ACF_VERSION );
+			defined( 'SCF_MAJOR_VERSION' ) || define( 'SCF_MAJOR_VERSION', ACF_MAJOR_VERSION );
+			defined( 'SCF_FIELD_API_VERSION' ) || define( 'SCF_FIELD_API_VERSION', ACF_FIELD_API_VERSION );
+			defined( 'SCF_UPGRADE_VERSION' ) || define( 'SCF_UPGRADE_VERSION', ACF_UPGRADE_VERSION );
 
 			// Register activation hook.
 			register_activation_hook( __FILE__, array( $this, 'acf_plugin_activated' ) );
@@ -90,10 +99,10 @@ if ( ! class_exists( 'ACF' ) ) {
 			// Define settings.
 			$this->settings = array(
 				'name'                    => 'Secure Custom Fields', // Will be updated in the init hook to i18n string.
-				'slug'                    => dirname( ACF_BASENAME ),
-				'version'                 => ACF_VERSION,
-				'basename'                => ACF_BASENAME,
-				'path'                    => ACF_PATH,
+				'slug'                    => dirname( SCF_BASENAME ),
+				'version'                 => SCF_VERSION,
+				'basename'                => SCF_BASENAME,
+				'path'                    => SCF_PATH,
 				'file'                    => __FILE__,
 				'url'                     => plugin_dir_url( __FILE__ ),
 				'show_admin'              => true,
@@ -132,7 +141,8 @@ if ( ! class_exists( 'ACF' ) ) {
 			);
 
 			// Include utility functions.
-			include_once ACF_PATH . 'includes/acf-utility-functions.php';
+			include_once SCF_PATH . 'includes/acf-utility-functions.php';
+			include_once SCF_PATH . 'includes/legacy/class-hooks.php';
 
 			// Include previous API functions.
 			acf_include( 'includes/api/api-helpers.php' );
@@ -289,7 +299,7 @@ if ( ! class_exists( 'ACF' ) ) {
 				acf_include( 'includes/post-types/class-acf-ui-options-page.php' );
 			}
 			// Add other ACF internal post types.
-			do_action( 'acf/init_internal_post_types' );
+			do_action( 'scf_init_internal_post_types' );
 
 			// Include fields.
 			acf_include( 'includes/fields/class-acf-field-text.php' );
@@ -334,11 +344,11 @@ if ( ! class_exists( 'ACF' ) ) {
 			/**
 			 * Fires after field types have been included.
 			 *
-			 * @since   ACF 5.0.0
+			 * @since   6.5.0
 			 *
 			 * @param   int $version The field API version.
 			 */
-			do_action( 'acf/include_field_types', ACF_FIELD_API_VERSION );
+			do_action( 'scf_include_field_types', SCF_FIELD_API_VERSION );
 
 			// Include locations.
 			acf_include( 'includes/locations/class-acf-location-post-type.php' );
@@ -368,47 +378,49 @@ if ( ! class_exists( 'ACF' ) ) {
 			/**
 			 * Fires after location types have been included.
 			 *
-			 * @since   ACF 5.0.0
+			 * @since   6.5.0
 			 *
 			 * @param   int $version The field API version.
 			 */
-			do_action( 'acf/include_location_rules', ACF_FIELD_API_VERSION );
+			do_action( 'scf_include_location_rules', SCF_FIELD_API_VERSION );
 
 			/**
 			 * Fires during initialization. Used to add local fields.
 			 *
-			 * @since   ACF 5.0.0
+			 * @since   6.5.0
 			 *
 			 * @param   int $version The field API version.
 			 */
-			do_action( 'acf/include_fields', ACF_FIELD_API_VERSION );
+			do_action( 'scf_include_fields', SCF_FIELD_API_VERSION );
 
 			/**
 			 * Fires during initialization. Used to add local post types.
 			 *
-			 * @since ACF 6.1
+			 * @since   6.5.0
 			 *
 			 * @param int $version The major version of ACF.
 			 */
-			do_action( 'acf/include_post_types', ACF_MAJOR_VERSION );
+			do_action( 'scf_include_post_types', SCF_MAJOR_VERSION );
 
 			/**
 			 * Fires during initialization. Used to add local taxonomies.
 			 *
-			 * @since ACF 6.1
+			 * @since   6.5.0
 			 *
 			 * @param int $version The major version of ACF.
 			 */
-			do_action( 'acf/include_taxonomies', ACF_MAJOR_VERSION );
+			do_action( 'scf_include_taxonomies', SCF_MAJOR_VERSION );
 
 			/**
 			 * Fires during initialization. Used to add local option pages.
 			 *
-			 * @param int $version The major version of ACF.
+			 * @since   6.5.0
+			 *
+			 * @param   int $version The major version of ACF.
 			 */
-			do_action( 'acf/include_options_pages', ACF_MAJOR_VERSION );
+			do_action( 'scf_include_options_pages', SCF_MAJOR_VERSION );
 
-			// If we're on WP 6.5 or newer, load block bindings. This will move to an autoloader in SCF 6.3.
+			// If we're on WP 6.5 or newer, load block bindings. This will move to an autoloader later.
 			if ( version_compare( get_bloginfo( 'version' ), '6.5-beta1', '>=' ) ) {
 				acf_include( 'includes/Blocks/Bindings.php' );
 				new ACF\Blocks\Bindings();
@@ -417,11 +429,11 @@ if ( ! class_exists( 'ACF' ) ) {
 			/**
 			 * Fires after ACF is completely "initialized".
 			 *
-			 * @since   ACF 5.0.0
+			 * @since   6.5.0
 			 *
 			 * @param   int $version The major version of ACF.
 			 */
-			do_action( 'acf/init', ACF_MAJOR_VERSION );
+			do_action( 'scf_init', SCF_MAJOR_VERSION );
 		}
 
 		/**
@@ -735,9 +747,9 @@ if ( ! class_exists( 'ACF' ) ) {
 			if ( null === get_option( 'acf_first_activated_version', null ) ) {
 				// If acf_version is set, this isn't the first activated version, so leave it unset so it's legacy.
 				if ( null === get_option( 'acf_version', null ) ) {
-					update_option( 'acf_first_activated_version', ACF_VERSION, true );
+					update_option( 'acf_first_activated_version', SCF_VERSION, true );
 
-					do_action( 'acf/first_activated' );
+					do_action( 'scf_first_activated' );
 				}
 			}
 		}
