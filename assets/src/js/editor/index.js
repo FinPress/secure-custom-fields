@@ -3,21 +3,23 @@
  */
 import { __ } from '@wordpress/i18n';
 import { registerPlugin } from '@wordpress/plugins';
-import { useSelect, useDispatch } from '@wordpress/data';
+import { useSelect } from '@wordpress/data';
 import {
 	store as editorStore,
 	PluginSidebar,
 	PluginSidebarMoreMenuItem,
 } from '@wordpress/editor';
 import {
-	__experimentalNumberControl as NumberControl,
 	PanelBody,
-	RangeControl,
-	TextareaControl,
 	TextControl,
+	TextareaControl,
+	Notice,
+	RangeControl,
+	__experimentalNumberControl as NumberControl,
 } from '@wordpress/components';
 import { useMemo, useState } from '@wordpress/element';
 import { Dashicon } from '@wordpress/components';
+import apiFetch from '@wordpress/api-fetch';
 import { addAction, removeAction } from '@wordpress/hooks';
 
 const EditorSettingsPanel = () => {
@@ -29,8 +31,11 @@ const EditorSettingsPanel = () => {
 		};
 	}, [] );
 
-	const { editPost } = useDispatch( editorStore );
 	const [ fieldValues, setFieldValues ] = useState( {} );
+	const [ saveResult, setSaveResult ] = useState( {
+		type: null,
+		message: '',
+	} );
 
 	const fieldGroups = useMemo(
 		() => postData?.scf_field_groups || [],
@@ -76,21 +81,35 @@ const EditorSettingsPanel = () => {
 				} );
 
 				if ( Object.keys( changedFields ).length > 0 ) {
-					// Update the post data using Gutenberg's data store
-					editPost( {
-						meta: {
-							...post.meta,
-							...changedFields,
+					await apiFetch( {
+						path: `/wp/v2/posts/${ currentPostId }`,
+						method: 'POST',
+						data: {
+							acf: changedFields,
 						},
+					} );
+
+					setSaveResult( {
+						type: 'success',
+						message: __(
+							'Custom fields saved with post.',
+							'scf-expanded'
+						),
 					} );
 				}
 			} catch ( error ) {
 				console.error( 'Error saving custom fields:', error );
+				setSaveResult( {
+					type: 'error',
+					message:
+						error.message ||
+						__( 'Failed to save custom fields.', 'scf-expanded' ),
+				} );
 			}
 		} );
 
 		return () => removeAction( 'editor.savePost', actionName );
-	}, [ fieldValues, fieldGroups, editPost ] );
+	}, [ fieldValues, currentPostId, fieldGroups ] );
 
 	const renderField = ( field ) => {
 		const { type, name, label, description = [], key, prefix } = field;
@@ -102,6 +121,8 @@ const EditorSettingsPanel = () => {
 			value: fieldValue,
 			onChange: ( value ) => handleFieldChange( name, value ),
 			className: `scf-field scf-field-${ type }`,
+			__next40pxDefaultSize: true,
+			__nextHasNoMarginBottom: true,
 		};
 
 		switch ( type ) {
@@ -129,6 +150,23 @@ const EditorSettingsPanel = () => {
 						{ ...fieldProps }
 					/>
 				);
+			case 'email':
+				return (
+					<TextControl key={ name } type="email" { ...fieldProps } />
+				);
+			case 'url':
+				return (
+					<TextControl key={ name } type="url" { ...fieldProps } />
+				);
+			case 'password':
+				return (
+					<TextControl
+						key={ name }
+						type="password"
+						{ ...fieldProps }
+					/>
+				);
+
 			default:
 				return <TextControl key={ name } { ...fieldProps } />;
 		}
@@ -144,6 +182,18 @@ const EditorSettingsPanel = () => {
 				name="editor-settings-sidebar"
 				title={ __( 'Custom Fields & Template', 'scf-expanded' ) }
 			>
+				{ saveResult.type && (
+					<Notice
+						status={ saveResult.type }
+						isDismissible={ true }
+						onRemove={ () =>
+							setSaveResult( { type: null, message: '' } )
+						}
+					>
+						{ saveResult.message }
+					</Notice>
+				) }
+
 				{ fieldGroups.length > 0 ? (
 					fieldGroups.map( ( group, groupIndex ) => (
 						<PanelBody
